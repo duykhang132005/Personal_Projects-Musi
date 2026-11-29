@@ -8,9 +8,11 @@ import MarqueeText from './MarqueeText.jsx';
 /** Album detail sheet: tracklist with per-song scores; the album score is the average of rated songs. */
 export default function AlbumView({ album, lib, onClose, onRate, onTracks, preview }) {
   const [data, setData] = useState({ status: 'loading', album, tracks: [] });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setData((d) => (d.status === 'loading' && !d.error ? d : { ...d, status: 'loading', error: undefined }));
     // Shared with the background prefetch, so an in-flight load is reused, not repeated.
     getAlbumPrefetcher()
       .load(album.id, { urgent: true })
@@ -25,7 +27,7 @@ export default function AlbumView({ album, lib, onClose, onRate, onTracks, previ
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [album.id]);
+  }, [album.id, attempt]);
 
   const a = data.album;
   const scores = useMemo(() => songScores(lib), [lib]);
@@ -66,6 +68,11 @@ export default function AlbumView({ album, lib, onClose, onRate, onTracks, previ
           {data.status === 'loading' && 'Loading tracks...'}
           {data.status === 'error' && `Could not load tracks: ${data.error}`}
         </p>
+        {data.status === 'error' && (
+          <p className="center">
+            <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Retry</button>
+          </p>
+        )}
         {data.status === 'done' && total === 0 && <p className="muted">No tracks found for this album.</p>}
 
         <ol className="tracks">

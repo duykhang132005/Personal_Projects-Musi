@@ -187,6 +187,25 @@ describe('App and RateFlow wiring', () => {
     expect(status.getAttribute('aria-live')).toBe('polite');
     await waitFor(() => expect(status.textContent).toMatch(/Could not load tracks: offline/));
     expect(status.className).toBe('error');
+    expect(within(dialog).getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  it('retries a failed album track load from the album page', async () => {
+    provider.getAlbumTracks.mockRejectedValue(new Error('offline'));
+    render(<App />);
+    await rateFromSearch(airbag);
+    fireEvent.click(screen.getByRole('button', { name: 'I liked it' }));
+    await waitFor(() => expect(screen.getByText('10.0')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
+    await waitFor(() => expect(screen.getByText('OK Computer')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Open album OK Computer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'OK Computer' });
+    await waitFor(() => expect(within(dialog).getByRole('status').textContent).toMatch(/Could not load tracks: offline/));
+    provider.getAlbumTracks.mockResolvedValue({ album, tracks: [airbag, karma] });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    expect(await within(dialog).findByText('Airbag')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(within(dialog).queryByText(/Could not load tracks/)).toBeNull();
   });
 });
 
@@ -236,6 +255,16 @@ describe('dialog focus and Escape', () => {
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'OK Computer' })).not.toBeTruthy());
+  });
+
+  it('focuses search on the first visit and not when returning to the tab', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    const first = screen.getByRole('searchbox');
+    expect(document.activeElement).toBe(first);
+    fireEvent.click(screen.getByRole('button', { name: 'Ranked' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(document.activeElement).not.toBe(screen.getByRole('searchbox'));
   });
 
   it('traps Tab inside the rating dialog and wraps at both ends', async () => {
