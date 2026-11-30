@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useLibrary } from './lib/useLibrary.js';
 import { useAlbumPrefetch } from './lib/albumPrefetch.js';
 import { usePreview } from './lib/usePreview.js';
@@ -31,6 +31,11 @@ export default function App() {
   const preview = usePreview();
   // Load tracklists for auto-added albums right away, not only when the album is opened.
   useAlbumPrefetch(lib, update);
+  // First visit may focus the field. Later visits must not, or the phone keyboard covers results.
+  const searchVisits = useRef(0);
+  useEffect(() => {
+    if (tab === 'search') searchVisits.current += 1;
+  }, [tab]);
 
   const setKind = (k) => {
     if (k === kind) return;
@@ -114,6 +119,7 @@ export default function App() {
             onAdd={(item) => update((l) => addItem(l, item))}
             onQueue={(item) => update((l) => addToQueue(l, item))}
             preview={preview}
+            revisiting={searchVisits.current > 0}
           />
         )}
         {tab === 'queue' && (

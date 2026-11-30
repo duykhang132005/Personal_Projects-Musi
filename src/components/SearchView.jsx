@@ -5,11 +5,25 @@ import { BUCKET_META, bucketForScore } from '../lib/ranking.js';
 import ItemCard from './ItemCard.jsx';
 import KindToggle from './KindToggle.jsx';
 
-export default function SearchView({ lib, kind, kindDir = 'fwd', setKind, onRate, onOpen, onAdd, onQueue, preview }) {
+function coarsePointer() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return !!window.matchMedia('(pointer: coarse)').matches;
+}
+
+export default function SearchView({ lib, kind, kindDir = 'fwd', setKind, onRate, onOpen, onAdd, onQueue, preview, revisiting = false }) {
   const [term, setTerm] = useState('');
   const [results, setResults] = useState([]);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
+  // Switching Songs/Albums drops the previous rows and error before paint.
+  const [trackedKind, setTrackedKind] = useState(kind);
+  if (trackedKind !== kind) {
+    setTrackedKind(kind);
+    setResults([]);
+    setError('');
+    setStatus(term.trim() ? 'loading' : 'idle');
+  }
+  const shown = results.filter((item) => item.kind === kind);
   // Score every ranked song once per library change instead of once per album result.
   const scores = useMemo(() => songScores(lib), [lib]);
 
@@ -51,7 +65,11 @@ export default function SearchView({ lib, kind, kindDir = 'fwd', setKind, onRate
           aria-label={kind === 'song' ? 'Search songs or artists' : 'Search albums or artists'}
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          autoFocus
+          autoFocus={!revisiting && !coarsePointer()}
+          enterKeyHint="search"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
         />
         <KindToggle kind={kind} onChange={setKind} />
       </div>
@@ -59,11 +77,11 @@ export default function SearchView({ lib, kind, kindDir = 'fwd', setKind, onRate
       <p role="status" aria-live="polite" className={status === 'error' ? 'error' : 'muted'}>
         {status === 'loading' && 'Searching...'}
         {status === 'error' && `Search failed: ${error}`}
-        {status === 'done' && results.length === 0 && 'No results.'}
+        {status === 'done' && shown.length === 0 && 'No results.'}
       </p>
       {status === 'idle' && <p className="muted center pad">Find something you listened to and rate it.</p>}
       <ul className="list">
-        {results.map((item) => {
+        {shown.map((item) => {
           const known = lib.items[item.id];
           const bucket = known ? bucketOf(lib, item.id) : null;
           const queued = lib.queue.includes(item.id);

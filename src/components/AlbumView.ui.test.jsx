@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import AlbumView from './AlbumView.jsx';
 import { emptyLibrary } from '../lib/library.js';
 
@@ -75,5 +75,39 @@ describe('AlbumView score button', () => {
     expect(scoreBtn.getAttribute('title')).toBe('Re-rank');
     expect(scoreBtn.className).toContain('score');
     expect(screen.getByRole('button', { name: 'Rate' }).textContent).toBe('Rate');
+  });
+
+  it('retries a failed tracklist load without closing the album', async () => {
+    let release;
+    load.mockReset();
+    load
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        release = resolve;
+      }));
+    render(
+      <AlbumView
+        album={album}
+        lib={ratedLib()}
+        onClose={() => {}}
+        onRate={() => {}}
+        preview={{ playing: '', toggle() {} }}
+      />
+    );
+    expect(await screen.findByText('Could not load tracks: offline')).toBeTruthy();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith(album.id, { urgent: true });
+    fireEvent.click(retry);
+    expect(screen.getByText('Loading tracks...')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(load).toHaveBeenLastCalledWith(album.id, { urgent: true });
+    await act(async () => {
+      release({ album, tracks: [airbag, karma] });
+    });
+    expect(await screen.findByText('Airbag')).toBeTruthy();
+    expect(screen.queryByText(/Could not load tracks/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 });

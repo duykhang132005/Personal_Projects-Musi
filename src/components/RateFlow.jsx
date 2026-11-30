@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useEscape, useDialogFocus } from '../lib/escapeStack.js';
 import { BUCKETS, BUCKET_META, startComparison, currentOpponent, answer, finish, maxComparisons } from '../lib/ranking.js';
 import ItemCard from './ItemCard.jsx';
@@ -28,6 +28,18 @@ export default function RateFlow({ item, lib, onDone, onCancel, preview }) {
   const sheetRef = useRef(null);
   useEscape(onCancel);
   useDialogFocus(sheetRef);
+  // The comparison block stays mounted across answers. If a step change still leaves
+  // focus on the page (the bucket buttons unmount into the first question), move it
+  // onto a pick so keyboard users can continue without tabbing back in.
+  useLayoutEffect(() => {
+    if (!state || !opponent) return;
+    const root = sheetRef.current;
+    if (!root) return;
+    const active = document.activeElement;
+    if (active && active !== root && root.contains(active)) return;
+    const pick = root.querySelector('.versus__pick');
+    (pick || root).focus({ preventScroll: true });
+  }, [state, opponent]);
 
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="rateflow-title" onClick={(e) => e.target === e.currentTarget && onCancel()}>
@@ -49,7 +61,7 @@ export default function RateFlow({ item, lib, onDone, onCancel, preview }) {
           </div>
         )}
         {state && opponent && (
-          <div key={`q${state.steps}`} className="step-in">
+          <div key="compare" className="step-in">
             <h2 id="rateflow-title">Which is better?</h2>
             <p className="muted tiny">
               Question {state.steps + 1} of at most {state.steps + maxComparisons(state.hi - state.lo)}
