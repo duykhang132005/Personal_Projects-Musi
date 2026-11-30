@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
 import { rankedList, unrankedItems, songScores } from '../lib/library.js';
+import { BUCKET_META } from '../lib/ranking.js';
 import Menu from './Menu.jsx';
 import ItemCard from './ItemCard.jsx';
 import KindToggle from './KindToggle.jsx';
 
 export default function RankedView({ lib, kind, kindDir = 'fwd', leaving = new Set(), setKind, onRate, onOpen, onRerank, onRemove, preview, goSearch }) {
   const scores = useMemo(() => songScores(lib), [lib]);
-  const ranked = rankedList(lib, kind, scores);
-  const unranked = unrankedItems(lib, kind, scores);
+  const ranked = useMemo(() => rankedList(lib, kind, scores), [lib, kind, scores]);
+  const unranked = useMemo(() => unrankedItems(lib, kind, scores), [lib, kind, scores]);
   const noun = kind === 'song' ? 'songs' : 'albums';
 
   return (
@@ -54,7 +55,7 @@ export default function RankedView({ lib, kind, kindDir = 'fwd', leaving = new S
                     <span className="score-wrap__sub">{stats.rated}/{stats.total}</span>
                   </span>
                 ) : (
-                  <span className={`score score--${bucket}`} title={bucket}>{score.toFixed(1)}</span>
+                  <span className={`score score--${bucket}`} title={BUCKET_META[bucket].label}>{score.toFixed(1)}</span>
                 )}
                 <Menu label={`More for ${item.title}`}>
                   {(close) => (
