@@ -128,7 +128,7 @@ export default function App() {
         {tab === 'data' && <DataView lib={lib} setLib={setLib} />}
         </div>
       </main>
-      <nav className="tabs">
+      <nav className="tabs" aria-label="Sections">
         <div className="tabs__inner" style={{ '--tab-i': TABS.findIndex(([id]) => id === tab), '--tab-n': TABS.length }}>
         <span className="tabs__pill" aria-hidden="true" />
         {TABS.map(([id, label, icon]) => (
