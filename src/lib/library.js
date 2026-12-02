@@ -82,11 +82,28 @@ export function songScores(lib) {
   return map;
 }
 
-/** Song ids that belong to an album: its stored tracklist plus any songs linked by albumId. */
-export function albumTrackIds(lib, albumId) {
+/** albumId -> song ids linked by albumId, in library order. */
+function songsByAlbum(lib) {
+  const map = new Map();
+  for (const it of Object.values(lib.items)) {
+    if (it.kind !== 'song') continue;
+    const list = map.get(it.albumId);
+    if (list) list.push(it.id);
+    else map.set(it.albumId, [it.id]);
+  }
+  return map;
+}
+
+/** Song ids that belong to an album: its stored tracklist plus any songs linked by albumId.
+ *  Pass byAlbum from one songsByAlbum() call so a batch does not scan the library per album. */
+export function albumTrackIds(lib, albumId, byAlbum) {
   const album = lib.items[albumId];
   const ids = new Set(album?.trackIds || []);
-  for (const it of Object.values(lib.items)) if (it.kind === 'song' && it.albumId === albumId) ids.add(it.id);
+  if (byAlbum) {
+    for (const id of byAlbum.get(albumId) || []) ids.add(id);
+  } else {
+    for (const it of Object.values(lib.items)) if (it.kind === 'song' && it.albumId === albumId) ids.add(it.id);
+  }
   return [...ids];
 }
 
@@ -95,9 +112,9 @@ export function albumTrackIds(lib, albumId) {
  * { average: number | null, rated, total, complete }
  * total is the tracklist length when known, otherwise the number of linked songs.
  */
-export function albumStats(lib, albumId, scores = songScores(lib)) {
+export function albumStats(lib, albumId, scores = songScores(lib), byAlbum) {
   const album = lib.items[albumId];
-  const ids = albumTrackIds(lib, albumId);
+  const ids = albumTrackIds(lib, albumId, byAlbum);
   const rated = ids.map((id) => scores[id]).filter((s) => typeof s === 'number');
   const total = Math.max(album?.trackIds?.length || album?.trackCount || 0, ids.length);
   const average = rated.length ? Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10 : null;
@@ -161,10 +178,11 @@ export function albumsNeedingTracks(lib) {
 export function rankedList(lib, kind, scores) {
   if (kind === 'album') {
     scores = scores || songScores(lib);
+    const byAlbum = songsByAlbum(lib);
     const out = [];
     for (const item of Object.values(lib.items)) {
       if (item.kind !== 'album') continue;
-      const stats = albumStats(lib, item.id, scores);
+      const stats = albumStats(lib, item.id, scores, byAlbum);
       if (stats.average === null) continue;
       out.push({ item, bucket: bucketForScore(stats.average), rank: 0, score: stats.average, stats });
     }
@@ -187,9 +205,11 @@ export function rankedList(lib, kind, scores) {
 
 /** Library items not yet ranked and not in the queue. Optional scores = songScores(lib). */
 export function unrankedItems(lib, kind, scores = songScores(lib)) {
-  const isRanked = (it) => (it.kind === 'album' ? albumStats(lib, it.id, scores).average !== null : !!bucketOf(lib, it.id));
+  const queueIds = new Set(lib.queue);
+  const byAlbum = kind === 'album' ? songsByAlbum(lib) : undefined;
+  const isRanked = (it) => (it.kind === 'album' ? albumStats(lib, it.id, scores, byAlbum).average !== null : !!bucketOf(lib, it.id));
   return Object.values(lib.items)
-    .filter((it) => it.kind === kind && !isRanked(it) && !lib.queue.includes(it.id))
+    .filter((it) => it.kind === kind && !isRanked(it) && !queueIds.has(it.id))
     .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
 }
 
@@ -204,14 +224,24 @@ export function validateLibrary(data) {
   for (const [id, it] of Object.entries(data.items)) {
     if (it && it.id === id && (it.kind === 'song' || it.kind === 'album')) lib.items[id] = it;
   }
+  const seen = new Set();
+  const takeNew = (ids) => {
+    const out = [];
+    for (const id of ids) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push(id);
+    }
+    return out;
+  };
   // v1 -> v2 migration: drop direct album rankings (albums stay in the library, now derived).
   for (const kind of ['song']) {
     for (const b of BUCKETS) {
       const ids = data.lists?.[kind]?.[b];
-      if (Array.isArray(ids)) lib.lists[kind][b] = ids.filter((id) => lib.items[id]?.kind === kind);
+      if (Array.isArray(ids)) lib.lists[kind][b] = takeNew(ids.filter((id) => lib.items[id]?.kind === kind));
     }
   }
-  lib.queue = data.queue.filter((id) => lib.items[id]);
+  lib.queue = takeNew(data.queue.filter((id) => lib.items[id]));
   lib.version = SCHEMA_VERSION;
   return lib;
 }
@@ -236,7 +266,9 @@ export function loadLibrary(storage = globalThis.localStorage) {
 export function saveLibrary(lib, storage = globalThis.localStorage) {
   try {
     storage?.setItem(STORAGE_KEY, JSON.stringify(lib));
+    return true;
   } catch {
-    // ignore quota errors
+    // Quota or private mode. Caller can warn the user.
+    return false;
   }
 }

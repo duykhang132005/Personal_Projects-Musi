@@ -18,7 +18,7 @@ const TABS = [
 ];
 
 export default function App() {
-  const [lib, update, setLib] = useLibrary();
+  const [lib, update, setLib, saveFailed] = useLibrary();
   const [tab, setTab] = useState('ranked');
   const [kind, setKindRaw] = useState('song');
   // Slide directions: 'fwd' enters from the right, 'back' from the left.
@@ -104,6 +104,9 @@ export default function App() {
         <h1 className="logo">musi</h1>
       </header>
       <main className="main">
+        {saveFailed && (
+          <p role="status" aria-live="polite" className="error">Couldn't save. Export a backup.</p>
+        )}
         <div key={tab} className={`view slide-${tabDir}`}>
         {tab === 'ranked' && (
           <RankedView lib={lib} kind={kind} kindDir={kindDir} setKind={setKind} leaving={leaving} onRate={startRate} onOpen={setOpenAlbum} onRerank={rerank} onRemove={remove} preview={preview} goSearch={goSearch} />

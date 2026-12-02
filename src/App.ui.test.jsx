@@ -84,6 +84,21 @@ describe('App and RateFlow wiring', () => {
   });
   afterEach(() => cleanup());
 
+  it('shows a one-line notice when the library cannot be saved', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    try {
+      render(<App />);
+      const status = await screen.findByRole('status');
+      expect(status.textContent).toBe("Couldn't save. Export a backup.");
+      expect(status.className).toBe('error');
+      expect(status.getAttribute('aria-live')).toBe('polite');
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
   it('rates a song from search, then a second song through a comparison, onto the ranked list', async () => {
     render(<App />);
 

@@ -82,11 +82,34 @@ describe('library model', () => {
     expect(() => importLibrary('{"nope":1}')).toThrow();
   });
 
+  it('keeps the first id across buckets and the queue', () => {
+    let lib = emptyLibrary();
+    lib = addItem(lib, song(1));
+    lib = addItem(lib, song(2));
+    lib = addItem(lib, song(3));
+    const data = JSON.parse(exportLibrary(lib));
+    data.lists.song.liked = ['itunes:song:1', 'itunes:song:1'];
+    data.lists.song.fine = ['itunes:song:2', 'itunes:song:1'];
+    data.queue = ['itunes:song:3', 'itunes:song:2', 'itunes:song:3'];
+    const back = importLibrary(JSON.stringify(data));
+    expect(back.lists.song).toEqual({
+      liked: ['itunes:song:1'],
+      fine: ['itunes:song:2'],
+      disliked: [],
+    });
+    expect(back.queue).toEqual(['itunes:song:3']);
+  });
+
   it('persists to storage', () => {
     const s = memStorage();
     expect(loadLibrary(s)).toEqual(emptyLibrary());
     const lib = addItem(emptyLibrary(), song(5));
-    saveLibrary(lib, s);
+    expect(saveLibrary(lib, s)).toBe(true);
     expect(loadLibrary(s).items['itunes:song:5'].title).toBe('S5');
+  });
+
+  it('returns false when storage setItem throws', () => {
+    const s = { setItem() { throw new Error('quota'); } };
+    expect(saveLibrary(emptyLibrary(), s)).toBe(false);
   });
 });
