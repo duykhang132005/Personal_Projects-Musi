@@ -117,15 +117,3 @@ All music data flows through the `MusicProvider` interface (`search(term, kind)`
 
 Ids look like `itunes:song:1440857781`. Search results are cached for 24 hours and
 lookups for 7 days.
-
-### Apple MusicKit (planned, not implemented)
-
-MusicKit would add Apple Music library sync and direct Apple Music links. It needs an
-Apple Developer account ($99/yr) and a server-signed developer token, so it belongs with
-a future backend. The plan is in `src/data/providers/musickit.js`: implement the same
-interface, register it in `providers/index.js`. Apple Music and iTunes share catalog ids,
-so existing ratings can be mapped over.
-
-## Line endings
-
-The repo uses CRLF (`.gitattributes`, `.editorconfig`).
