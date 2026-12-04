@@ -26,8 +26,10 @@ To test on your phone on the same Wi-Fi: `npm run dev -- --host` and open the Ne
 
 ## Deploy
 
-Each push to `main` deploys the site to https://duykhang132005.github.io/Personal_Projects-Musi/
-once Settings > Pages > Source is set to GitHub Actions.
+The site is live at https://duykhang132005.github.io/Personal_Projects-Musi/ and
+auto-deploys from `main` through GitHub Actions.
+
+One-time setup: in the GitHub repo, open Settings > Pages and set Source to GitHub Actions.
 
 `npm run build` produces a fully static `dist\` folder. `base: './'` in `vite.config.js`
 makes it work from any subfolder, so just upload the contents of `dist\` to host it elsewhere.
