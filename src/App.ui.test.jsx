@@ -55,6 +55,8 @@ function stubAudio() {
     removeEventListener() {}
     pause() {}
     play() { return Promise.resolve(); }
+    removeAttribute() {}
+    load() {}
     set src(_) {}
   };
 }
