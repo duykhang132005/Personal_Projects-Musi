@@ -24,8 +24,14 @@ export default function RateFlow({ item, lib, onDone, onCancel, preview }) {
     else setState(next);
   }
 
+  function changeBucket() {
+    setBucket(null);
+    setState(null);
+  }
+
   const opponent = state ? lib.items[currentOpponent(state)] : null;
   const sheetRef = useRef(null);
+  const sawComparison = useRef(false);
   useEscape(onCancel);
   useDialogFocus(sheetRef);
   // The comparison block stays mounted across answers. If a step change still leaves
@@ -40,9 +46,27 @@ export default function RateFlow({ item, lib, onDone, onCancel, preview }) {
     const pick = root.querySelector('.versus__pick');
     (pick || root).focus({ preventScroll: true });
   }, [state, opponent]);
+  // Change bucket unmounts the comparison controls and drops keyboard focus.
+  // Move it onto a bucket choice so the next step is reachable from the keyboard.
+  useLayoutEffect(() => {
+    if (state) {
+      sawComparison.current = true;
+      return;
+    }
+    if (!sawComparison.current) return;
+    sawComparison.current = false;
+    const root = sheetRef.current;
+    if (!root) return;
+    const active = document.activeElement;
+    if (active && active !== root && root.contains(active)) return;
+    const choice = root.querySelector('.bucket');
+    (choice || root).focus({ preventScroll: true });
+  }, [state]);
 
+  // A backdrop tap cancels only on the bucket step. Escape, the close button,
+  // and Cancel still leave at every step.
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="rateflow-title" onClick={(e) => e.target === e.currentTarget && onCancel()}>
+    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="rateflow-title" onClick={(e) => e.target === e.currentTarget && !state && onCancel()}>
       <div className="sheet" ref={sheetRef} tabIndex={-1}>
         <button className="sheet__close" onClick={onCancel} aria-label="Close rating">×</button>
         {!state && (
@@ -77,6 +101,9 @@ export default function RateFlow({ item, lib, onDone, onCancel, preview }) {
             </div>
             <div className="sheet__foot">
               <button className="btn" onClick={() => choose('tie')}>Too close to call</button>
+              {bucket && (
+                <button className="btn btn--ghost" onClick={changeBucket}>Change bucket</button>
+              )}
               <button className="btn btn--ghost" onClick={onCancel} aria-label="Cancel rating">Cancel</button>
             </div>
           </div>
