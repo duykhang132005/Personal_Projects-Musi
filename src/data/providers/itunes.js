@@ -11,7 +11,9 @@ function bigArt(url) {
 
 export function normalizeItunes(r) {
   if (!r) return null;
-  if (r.wrapperType === 'track' || r.kind === 'song') {
+  // Real songs only. Music videos use wrapperType "track" too, and counting
+  // them makes a deluxe album's total too high to ever mark complete.
+  if (r.wrapperType === 'track' && r.kind === 'song') {
     return {
       id: makeItemId(PROVIDER, 'song', r.trackId),
       provider: PROVIDER,
@@ -98,7 +100,8 @@ export function createItunesProvider({ fetchImpl = (...a) => fetch(...a), countr
         .filter((x) => x.kind === 'song')
         .sort((a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber);
       const result = { album, tracks };
-      cacheSet(key, result, 7 * 24 * 60 * 60 * 1000);
+      // An empty lookup is often transient. Do not pin it for 7 days.
+      if (tracks.length > 0) cacheSet(key, result, 7 * 24 * 60 * 60 * 1000);
       return result;
     },
   });
