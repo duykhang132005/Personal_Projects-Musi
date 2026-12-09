@@ -15,6 +15,8 @@ export default function SearchView({ lib, kind, kindDir = 'fwd', setKind, onRate
   const [results, setResults] = useState([]);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
+  // Bumping attempt re-runs the same term and kind after Retry.
+  const [attempt, setAttempt] = useState(0);
   // Switching Songs/Albums drops the previous rows and error before paint.
   const [trackedKind, setTrackedKind] = useState(kind);
   if (trackedKind !== kind) {
@@ -24,6 +26,11 @@ export default function SearchView({ lib, kind, kindDir = 'fwd', setKind, onRate
     setStatus(term.trim() ? 'loading' : 'idle');
   }
   const shown = results.filter((item) => item.kind === kind);
+  const announceResults = status === 'done' && shown.length > 0;
+  const resultLabel = shown.length === 1 ? '1 result' : `${shown.length} results`;
+  let statusClass = 'muted';
+  if (status === 'error') statusClass = 'error';
+  else if (announceResults) statusClass = 'visually-hidden';
   // Score every ranked song once per library change instead of once per album result.
   const scores = useMemo(() => songScores(lib), [lib]);
 
@@ -54,7 +61,7 @@ export default function SearchView({ lib, kind, kindDir = 'fwd', setKind, onRate
       cancelled = true;
       clearTimeout(t);
     };
-  }, [term, kind]);
+  }, [term, kind, attempt]);
 
   return (
     <section>
@@ -74,11 +81,17 @@ export default function SearchView({ lib, kind, kindDir = 'fwd', setKind, onRate
         <KindToggle kind={kind} onChange={setKind} />
       </div>
       <div key={kind} className={`slide-${kindDir}`}>
-      <p role="status" aria-live="polite" className={status === 'error' ? 'error' : 'muted'}>
+      <p role="status" aria-live="polite" className={statusClass}>
         {status === 'loading' && 'Searching...'}
         {status === 'error' && `Search failed: ${error}`}
         {status === 'done' && shown.length === 0 && 'No results.'}
+        {announceResults && resultLabel}
       </p>
+      {status === 'error' && (
+        <p className="center">
+          <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Retry</button>
+        </p>
+      )}
       {status === 'idle' && <p className="muted center pad">Find something you listened to and rate it.</p>}
       <ul className="list">
         {shown.map((item) => {

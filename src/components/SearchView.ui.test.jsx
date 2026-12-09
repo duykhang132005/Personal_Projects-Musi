@@ -141,4 +141,53 @@ describe('SearchView', () => {
     expect(status.className).not.toContain('error');
     expect(screen.queryByText(/Search failed/)).toBeNull();
   });
+
+  it('announces how many results came back, off screen', async () => {
+    provider.search.mockResolvedValue([song]);
+    render(<Harness />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'radiohead' } });
+    const loading = screen.getByRole('status');
+    expect(loading.textContent).toBe('Searching...');
+    expect(loading.className).not.toContain('visually-hidden');
+
+    expect(await screen.findByText('Airbag', {}, { timeout: 2000 })).toBeTruthy();
+    const one = screen.getByRole('status');
+    expect(one.textContent).toBe('1 result');
+    expect(one.className).toContain('visually-hidden');
+    expect(one.getAttribute('aria-live')).toBe('polite');
+
+    const other = { ...song, id: 'itunes:song:2', title: 'Paranoid Android' };
+    provider.search.mockResolvedValue([song, other]);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ok computer' } });
+    expect(await screen.findByText('Paranoid Android', {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('2 results');
+
+    provider.search.mockResolvedValue([]);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzzz' } });
+    expect(await screen.findByText('No results.', {}, { timeout: 2000 })).toBeTruthy();
+    const none = screen.getByRole('status');
+    expect(none.textContent).toBe('No results.');
+    expect(none.className).toContain('muted');
+    expect(none.className).not.toContain('visually-hidden');
+  });
+
+  it('retries a failed search for the same term and kind', async () => {
+    provider.search.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([song]);
+    render(<Harness />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'radiohead' } });
+    expect(await screen.findByText('Search failed: offline', {}, { timeout: 2000 })).toBeTruthy();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry.className).toContain('btn');
+    expect(provider.search).toHaveBeenCalledTimes(1);
+    expect(provider.search).toHaveBeenCalledWith('radiohead', 'song');
+
+    fireEvent.click(retry);
+    expect(screen.getByRole('status').textContent).toBe('Searching...');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(await screen.findByText('Airbag', {}, { timeout: 2000 })).toBeTruthy();
+    expect(provider.search).toHaveBeenCalledTimes(2);
+    expect(provider.search).toHaveBeenLastCalledWith('radiohead', 'song');
+    expect(screen.getByRole('status').textContent).toBe('1 result');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
 });
