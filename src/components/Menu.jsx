@@ -24,7 +24,8 @@ function onMenuKeyDown(e) {
  * Popover menu rendered in a portal on document.body with fixed positioning, so row
  * transforms, animations, and overflow never clip it or stack it behind later rows.
  * Opens below the trigger (flips up near the bottom), clamps to the viewport, closes on
- * outside click, Escape, or scroll, and repositions on resize.
+ * outside click, Escape, or scroll, and repositions on resize. Focus returns to the
+ * trigger on close unless the action that closed the menu moved it into a dialog.
  */
 export default function Menu({ children, label = 'More' }) {
   const [phase, setPhase] = useState('closed'); // closed | open | closing
@@ -32,15 +33,32 @@ export default function Menu({ children, label = 'More' }) {
   const btnRef = useRef(null);
   const popRef = useRef(null);
   const timer = useRef(null);
+  // Bumped when a scheduled focus return should be dropped (reopen or unmount).
+  const focusGen = useRef(0);
 
+  // Move focus back to the trigger when it would otherwise sit on the page body
+  // or inside the menu. Leave it alone when an action already moved it into a dialog.
+  const restoreTriggerFocus = () => {
+    const active = document.activeElement;
+    const pop = popRef.current;
+    const lost = active == null || active === document.body || active.isConnected === false;
+    const inPop = !!(pop && active && pop.contains(active));
+    if (lost || inPop) btnRef.current?.focus();
+  };
   const close = () => {
     if (phase !== 'open') return;
     setPhase('closing');
     timer.current = setTimeout(() => setPhase('closed'), 160);
+    const gen = ++focusGen.current;
+    queueMicrotask(() => {
+      if (focusGen.current !== gen) return;
+      restoreTriggerFocus();
+    });
   };
   const toggle = () => {
     if (phase === 'open') return close();
     clearTimeout(timer.current);
+    focusGen.current += 1;
     setPos(null);
     setPhase('open');
   };
@@ -111,7 +129,18 @@ export default function Menu({ children, label = 'More' }) {
     close();
     btnRef.current?.focus();
   }, phase === 'open');
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // If a confirm() dialog puts focus back on a menu item, that item is removed when
+  // the popover unmounts. Return focus then, unless a real dialog already has it.
+  const phaseRef = useRef(phase);
+  useEffect(() => {
+    const previous = phaseRef.current;
+    phaseRef.current = phase;
+    if (previous !== 'closed' && phase === 'closed') restoreTriggerFocus();
+  }, [phase]);
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    focusGen.current += 1;
+  }, []);
 
   return (
     <div className="menu">
