@@ -1,8 +1,77 @@
 import { BUCKETS, scoreFor, bucketForScore } from './ranking.js';
 
 export const STORAGE_KEY = 'musi:library:v1';
+// Raw stored text kept when a library cannot be parsed or validated.
+// A later empty save must not replace an existing copy.
+export const CORRUPT_BACKUP_KEY = 'musi:library:v1:corrupt';
+export const LIBRARY_BACKUP_NOTICE = 'Your saved library could not be read and was backed up, so you can export or recover it.';
+export const LIBRARY_UNREADABLE_NOTICE = 'Your saved library could not be read.';
+// Tab-session flag only. The library backup itself stays in localStorage.
+export const LIBRARY_NOTICE_SESSION_KEY = 'musi:library:v1:corrupt-notice';
 // v2: albums are no longer ranked directly; their score is the average of their rated songs.
 export const SCHEMA_VERSION = 2;
+
+const LIBRARY_NOTICES = new Set([LIBRARY_BACKUP_NOTICE, LIBRARY_UNREADABLE_NOTICE]);
+// Used when sessionStorage is missing (unit tests, or a browser that blocks it).
+let libraryLoadNoticeText = null;
+
+function noticeSession() {
+  try {
+    return globalThis.sessionStorage || null;
+  } catch {
+    return null;
+  }
+}
+
+export function libraryLoadNotice() {
+  const session = noticeSession();
+  if (session) {
+    try {
+      const stored = session.getItem(LIBRARY_NOTICE_SESSION_KEY);
+      if (LIBRARY_NOTICES.has(stored)) return stored;
+    } catch {
+      // Fall through to the in-memory copy.
+    }
+  }
+  return libraryLoadNoticeText;
+}
+
+export function dismissLibraryLoadNotice() {
+  libraryLoadNoticeText = null;
+  const session = noticeSession();
+  if (!session) return;
+  try {
+    session.removeItem(LIBRARY_NOTICE_SESSION_KEY);
+  } catch {
+    // The in-memory copy is already cleared.
+  }
+}
+
+function rememberUnreadableLibrary(backedUp) {
+  const text = backedUp ? LIBRARY_BACKUP_NOTICE : LIBRARY_UNREADABLE_NOTICE;
+  libraryLoadNoticeText = text;
+  const session = noticeSession();
+  if (!session) return;
+  try {
+    session.setItem(LIBRARY_NOTICE_SESSION_KEY, text);
+  } catch {
+    // The in-memory copy still shows the notice for this page.
+  }
+}
+
+// Keep the first raw copy. Never replace it with a later empty or unreadable save.
+function backupUnreadableLibrary(storage, raw) {
+  if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') return false;
+  if (typeof raw !== 'string' || raw.length === 0) return false;
+  try {
+    const existing = storage.getItem(CORRUPT_BACKUP_KEY);
+    if (typeof existing === 'string' && existing.length > 0) return true;
+    storage.setItem(CORRUPT_BACKUP_KEY, raw);
+    return storage.getItem(CORRUPT_BACKUP_KEY) === raw;
+  } catch {
+    return false;
+  }
+}
 
 const emptyBuckets = () => ({ liked: [], fine: [], disliked: [] });
 
@@ -255,16 +324,39 @@ export function importLibrary(text) {
 }
 
 export function loadLibrary(storage = globalThis.localStorage) {
+  let raw;
   try {
-    const raw = storage?.getItem(STORAGE_KEY);
-    return raw ? validateLibrary(JSON.parse(raw)) : emptyLibrary();
+    raw = storage?.getItem?.(STORAGE_KEY) ?? null;
   } catch {
     return emptyLibrary();
+  }
+  if (!raw) return emptyLibrary();
+  try {
+    return validateLibrary(JSON.parse(raw));
+  } catch {
+    // Copy the raw text aside before the caller can save an empty library over it.
+    rememberUnreadableLibrary(backupUnreadableLibrary(storage, raw));
+    return emptyLibrary();
+  }
+}
+
+function storedTextIsReadable(raw) {
+  try {
+    validateLibrary(JSON.parse(raw));
+    return true;
+  } catch {
+    return false;
   }
 }
 
 export function saveLibrary(lib, storage = globalThis.localStorage) {
   try {
+    const current = storage?.getItem?.(STORAGE_KEY);
+    // Do not replace an unreadable library until its raw text is in the backup key.
+    // An existing backup is kept as-is, so a later empty save cannot overwrite it.
+    if (typeof current === 'string' && current.length > 0 && !storedTextIsReadable(current)) {
+      if (!backupUnreadableLibrary(storage, current)) return false;
+    }
     storage?.setItem(STORAGE_KEY, JSON.stringify(lib));
     return true;
   } catch {
