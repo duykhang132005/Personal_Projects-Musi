@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { StrictMode } from 'react';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 
 const provider = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ vi.mock('./data/providers/index.js', () => ({
 
 import App from './App.jsx';
 import { getAlbumPrefetcher } from './lib/albumPrefetch.js';
+import { CORRUPT_BACKUP_KEY, LIBRARY_BACKUP_NOTICE, STORAGE_KEY, dismissLibraryLoadNotice } from './lib/library.js';
 
 const AL = 'itunes:album:9';
 const song = (id, title, trackNumber) => ({
@@ -74,6 +76,10 @@ async function rateFromSearch(item) {
   await screen.findByRole('dialog');
 }
 
+afterEach(() => {
+  dismissLibraryLoadNotice();
+});
+
 describe('App and RateFlow wiring', () => {
   beforeEach(() => {
     stubAudio();
@@ -99,6 +105,25 @@ describe('App and RateFlow wiring', () => {
     } finally {
       setItem.mockRestore();
     }
+  });
+
+  it('shows a dismissible notice when the saved library cannot be read', () => {
+    const raw = '{"items":';
+    localStorage.setItem(STORAGE_KEY, raw);
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    const status = screen.getByText(LIBRARY_BACKUP_NOTICE);
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(status.className).toBe('error');
+    expect(localStorage.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText(LIBRARY_BACKUP_NOTICE)).toBeNull();
+    expect(localStorage.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).version).toBe(2);
   });
 
   it('rates a song from search, then a second song through a comparison, onto the ranked list', async () => {

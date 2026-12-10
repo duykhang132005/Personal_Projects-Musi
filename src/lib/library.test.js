@@ -1,7 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import {
   emptyLibrary, addItem, setBucketOrder, rankedList, bucketOf, removeItem,
   addToQueue, removeFromQueue, unrankedItems, exportLibrary, importLibrary, loadLibrary, saveLibrary,
+  STORAGE_KEY, CORRUPT_BACKUP_KEY, LIBRARY_BACKUP_NOTICE, LIBRARY_UNREADABLE_NOTICE,
+  libraryLoadNotice, dismissLibraryLoadNotice,
 } from './library.js';
 
 const song = (n) => ({ id: `itunes:song:${n}`, provider: 'itunes', kind: 'song', title: `S${n}`, artist: 'A', album: '', artworkUrl: '', previewUrl: '', externalUrl: '', releaseDate: '' });
@@ -12,6 +14,10 @@ function memStorage() {
 }
 
 describe('library model', () => {
+  afterEach(() => {
+    dismissLibraryLoadNotice();
+  });
+
   it('adds, ranks, and scores items', () => {
     let lib = emptyLibrary();
     for (const n of [1, 2, 3]) lib = addItem(lib, song(n));
@@ -111,5 +117,75 @@ describe('library model', () => {
   it('returns false when storage setItem throws', () => {
     const s = { setItem() { throw new Error('quota'); } };
     expect(saveLibrary(emptyLibrary(), s)).toBe(false);
+  });
+
+  it('backs up unreadable storage and keeps schema v2 on the main key', () => {
+    const s = memStorage();
+    const raw = '{"items":';
+    s.setItem(STORAGE_KEY, raw);
+    expect(loadLibrary(s)).toEqual(emptyLibrary());
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
+    expect(libraryLoadNotice()).toBe(LIBRARY_BACKUP_NOTICE);
+    expect(saveLibrary(emptyLibrary(), s)).toBe(true);
+    expect(JSON.parse(s.getItem(STORAGE_KEY))).toEqual(emptyLibrary());
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
+    expect(loadLibrary(s)).toEqual(emptyLibrary());
+    expect(libraryLoadNotice()).toBe(LIBRARY_BACKUP_NOTICE);
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
+  });
+
+  it('backs up a library that parses but fails validation', () => {
+    const s = memStorage();
+    const raw = '{"items":{}}';
+    s.setItem(STORAGE_KEY, raw);
+    expect(loadLibrary(s)).toEqual(emptyLibrary());
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
+    expect(libraryLoadNotice()).toBe(LIBRARY_BACKUP_NOTICE);
+  });
+
+  it('does not replace an existing backup with a later empty save', () => {
+    const s = memStorage();
+    const first = '{"kept":true';
+    s.setItem(CORRUPT_BACKUP_KEY, first);
+    s.setItem(STORAGE_KEY, '{"later":');
+    expect(loadLibrary(s)).toEqual(emptyLibrary());
+    expect(saveLibrary(emptyLibrary(), s)).toBe(true);
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(first);
+    expect(JSON.parse(s.getItem(STORAGE_KEY)).version).toBe(2);
+    s.setItem(STORAGE_KEY, JSON.stringify(emptyLibrary()).slice(0, 8));
+    expect(saveLibrary(emptyLibrary(), s)).toBe(true);
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(first);
+  });
+
+  it('leaves the stored text in place when the backup cannot be written', () => {
+    const raw = '{"items":';
+    const s = {
+      main: raw,
+      getItem(key) {
+        if (key === STORAGE_KEY) return this.main;
+        if (key === CORRUPT_BACKUP_KEY) return null;
+        return null;
+      },
+      setItem(key, value) {
+        if (key === CORRUPT_BACKUP_KEY) throw new Error('quota');
+        if (key === STORAGE_KEY) this.main = String(value);
+      },
+    };
+    expect(loadLibrary(s)).toEqual(emptyLibrary());
+    expect(libraryLoadNotice()).toBe(LIBRARY_UNREADABLE_NOTICE);
+    expect(saveLibrary(emptyLibrary(), s)).toBe(false);
+    expect(s.main).toBe(raw);
+  });
+
+  it('does not write a backup for an empty or valid library', () => {
+    const s = memStorage();
+    expect(loadLibrary(s)).toEqual(emptyLibrary());
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBeNull();
+    expect(libraryLoadNotice()).toBeNull();
+    const lib = addItem(emptyLibrary(), song(5));
+    saveLibrary(lib, s);
+    expect(loadLibrary(s).items['itunes:song:5'].title).toBe('S5');
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBeNull();
+    expect(libraryLoadNotice()).toBeNull();
   });
 });

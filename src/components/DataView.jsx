@@ -21,8 +21,11 @@ export default function DataView({ lib, setLib }) {
     const blob = new Blob([exportLibrary(lib)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
     a.href = url;
-    a.download = `musi-library-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `musi-library-${now.getFullYear()}-${month}-${day}.json`;
     a.click();
     // Revoke on a later turn so Firefox and Safari can start the download.
     setTimeout(() => URL.revokeObjectURL(url), 0);
@@ -39,6 +42,10 @@ export default function DataView({ lib, setLib }) {
       setLib(next);
       notice('Imported.');
     } catch (err) {
+      if (err instanceof SyntaxError) {
+        notice("That file isn't a Musi library export.", 'error');
+        return;
+      }
       notice(`Import failed: ${err.message}`, 'error');
     }
   }

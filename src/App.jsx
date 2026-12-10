@@ -18,7 +18,7 @@ const TABS = [
 ];
 
 export default function App() {
-  const [lib, update, setLib, saveFailed] = useLibrary();
+  const [lib, update, setLib, saveFailed, loadNotice, dismissLoadNotice] = useLibrary();
   const [tab, setTab] = useState('ranked');
   const [kind, setKindRaw] = useState('song');
   // Slide directions: 'fwd' enters from the right, 'back' from the left.
@@ -106,6 +106,12 @@ export default function App() {
       <main className="main">
         {saveFailed && (
           <p role="status" aria-live="polite" className="error">Couldn't save. Export a backup.</p>
+        )}
+        {loadNotice && (
+          <div>
+            <p role="status" aria-live="polite" className="error">{loadNotice}</p>
+            <button type="button" className="btn btn--ghost" onClick={dismissLoadNotice}>Dismiss</button>
+          </div>
         )}
         <div key={tab} className={`view slide-${tabDir}`}>
         {tab === 'ranked' && (
