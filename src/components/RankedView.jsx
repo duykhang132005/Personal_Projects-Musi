@@ -51,11 +51,15 @@ export default function RankedView({ lib, kind, kindDir = 'fwd', leaving = new S
               <ItemCard item={item} preview={preview} onOpen={kind === 'album' ? onOpen : undefined}>
                 {stats ? (
                   <span className="score-wrap" title={`Average of ${stats.rated} rated of ${stats.total} songs`}>
-                    <span className={`score score--${bucket} ${stats.complete ? '' : 'score--partial'}`}>{score.toFixed(1)}</span>
-                    <span className="score-wrap__sub">{stats.rated}/{stats.total}</span>
+                    <span className={`score score--${bucket} ${stats.complete ? '' : 'score--partial'}`} aria-hidden="true">{score.toFixed(1)}</span>
+                    <span className="score-wrap__sub" aria-hidden="true">{stats.rated}/{stats.total}</span>
+                    <span className="visually-hidden">{`Average ${score.toFixed(1)}, ${stats.rated} of ${stats.total} songs rated`}</span>
                   </span>
                 ) : (
-                  <span className={`score score--${bucket}`} title={BUCKET_META[bucket].label}>{score.toFixed(1)}</span>
+                  <span className={`score score--${bucket}`} title={BUCKET_META[bucket].label}>
+                    <span aria-hidden="true">{score.toFixed(1)}</span>
+                    <span className="visually-hidden">{`Score ${score.toFixed(1)}, ${BUCKET_META[bucket].label}`}</span>
+                  </span>
                 )}
                 <Menu label={`More for ${item.title}`}>
                   {(close) => (
