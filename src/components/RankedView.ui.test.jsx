@@ -41,15 +41,77 @@ function likedLib() {
   return lib;
 }
 
+const albumId = 'itunes:album:9';
+
+function partialAlbumLib() {
+  const lib = emptyLibrary();
+  const trackIds = [1, 2, 3, 4, 5].map((n) => `itunes:song:${n}`);
+  lib.items[albumId] = {
+    id: albumId,
+    provider: 'itunes',
+    kind: 'album',
+    title: 'OK Computer',
+    artist: 'Radiohead',
+    album: 'OK Computer',
+    albumId,
+    artworkUrl: '',
+    previewUrl: '',
+    externalUrl: '',
+    releaseDate: '1997-05-21',
+    trackCount: 5,
+    trackIds,
+  };
+  trackIds.forEach((id, i) => {
+    lib.items[id] = {
+      id,
+      provider: 'itunes',
+      kind: 'song',
+      title: `Track ${i + 1}`,
+      artist: 'Radiohead',
+      album: 'OK Computer',
+      albumId,
+      artworkUrl: '',
+      previewUrl: '',
+      externalUrl: '',
+      releaseDate: '1997-05-21',
+    };
+  });
+  lib.lists.song.liked = trackIds.slice(0, 3);
+  return lib;
+}
+
 describe('RankedView scores', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
   });
 
-  it('titles a song score badge with the bucket label', () => {
+  it('names a song score badge with the score and bucket label', () => {
     render(<RankedView {...viewProps(likedLib())} />);
-    expect(screen.getByText('10.0').getAttribute('title')).toBe('I liked it');
+    const name = screen.getByText('Score 10.0, I liked it');
+    expect(name.className).toContain('visually-hidden');
+    const badge = name.parentElement;
+    expect(badge.getAttribute('title')).toBe('I liked it');
+    expect(badge.className).toContain('score--liked');
+    expect(badge.querySelector('[aria-hidden="true"]').textContent).toBe('10.0');
+  });
+
+  it('names an album score badge with the average and how many songs are rated', () => {
+    // Three liked songs score 10, 8.4, and 6.7. The album average is 8.4, with 2 tracks still unrated.
+    render(<RankedView {...viewProps(partialAlbumLib(), { kind: 'album' })} />);
+    const name = screen.getByText('Average 8.4, 3 of 5 songs rated');
+    expect(name.className).toContain('visually-hidden');
+    const wrap = name.parentElement;
+    expect(wrap.className).toBe('score-wrap');
+    expect(wrap.getAttribute('title')).toBe('Average of 3 rated of 5 songs');
+    const scoreEl = wrap.querySelector('.score');
+    expect(scoreEl.textContent).toBe('8.4');
+    expect(scoreEl.getAttribute('aria-hidden')).toBe('true');
+    expect(scoreEl.className).toContain('score--liked');
+    expect(scoreEl.className).toContain('score--partial');
+    const progress = wrap.querySelector('.score-wrap__sub');
+    expect(progress.textContent).toBe('3/5');
+    expect(progress.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('keeps the ranked and unranked lists while the leaving set changes', () => {

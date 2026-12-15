@@ -78,14 +78,14 @@ albums stay in your library (as unrated) and their scores are derived from songs
 
 ## Project layout
 
+Tests sit next to their source files as `*.test.js` / `*.ui.test.jsx`.
+
 ```
 src/
   App.jsx                     tabs, rating flow wiring
-  App.ui.test.jsx             UI tests: rating flow, dialog focus trap, Escape layers
   styles.css                  mobile-first dark theme
   components/
     SearchView, RankedView, QueueView, DataView   the four tabs
-    DataView.ui.test.jsx      UI tests: status live region and import errors
     RateFlow                  bucket pick + comparison dialog
     AlbumView                 album detail dialog: tracklist, per-song scores, album average
     ItemCard                  song/album row (artwork, preview button, titles)
@@ -96,7 +96,6 @@ src/
   lib/library.js              library model, album averages, localStorage, export/import (pure, tested)
   lib/escapeStack.js          Escape closes the topmost layer; dialog focus in and restore (tested)
   lib/albumPrefetch.js        background album tracklist loading, shared with the album page (tested)
-  lib/albumPrefetch.ui.test.jsx  UI tests: prefetch writes tracks and retries on online
   lib/useLibrary.js           React hook that persists the library
   lib/usePreview.js           single shared audio player for 30s previews
   data/cache.js               TTL cache for API responses (localStorage)
