@@ -105,7 +105,8 @@ export default function SearchView({ lib, kind, kindDir = 'fwd', setKind, onRate
               <ItemCard item={item} preview={preview} onOpen={isAlbum ? onOpen : undefined}>
                 {stats?.average != null ? (
                   <>
-                    <span className={`score score--sm score--${bucketForScore(stats.average)} ${stats.complete ? '' : 'score--partial'}`}>{stats.average.toFixed(1)}</span>
+                    <span className={`score score--sm score--${bucketForScore(stats.average)} ${stats.complete ? '' : 'score--partial'}`} aria-hidden="true">{stats.average.toFixed(1)}</span>
+                    <span className="visually-hidden">{`Average ${stats.average.toFixed(1)}, ${stats.rated} of ${stats.total} songs rated`}</span>
                     <button className="btn" onClick={() => onOpen(item)}>Open</button>
                   </>
                 ) : isAlbum ? (
@@ -120,7 +121,7 @@ export default function SearchView({ lib, kind, kindDir = 'fwd', setKind, onRate
                   <>
                     <button className="btn btn--primary" onClick={() => onRate(item)}>Rate</button>
                     {!known && <button className="btn" onClick={() => onAdd(item)} title="Add to library, rate later">Add</button>}
-                    {!queued && <button className="btn" onClick={() => onQueue(item)} title="Want to listen">+ Queue</button>}
+                    {!queued && !known && <button className="btn" onClick={() => onQueue(item)} title="Want to listen">+ Queue</button>}
                     {queued && <span className="chip">Queued</span>}
                   </>
                 )}
