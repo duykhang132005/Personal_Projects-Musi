@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useState } from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { emptyLibrary } from '../lib/library.js';
+import { emptyLibrary, addItem, setBucketOrder } from '../lib/library.js';
 
 const provider = vi.hoisted(() => ({
   search: vi.fn(),
@@ -54,11 +54,11 @@ function matchMedia(coarse) {
   });
 }
 
-function Harness({ initialKind = 'song', revisiting = false }) {
+function Harness({ initialKind = 'song', revisiting = false, lib = emptyLibrary() }) {
   const [kind, setKind] = useState(initialKind);
   return (
     <SearchView
-      lib={emptyLibrary()}
+      lib={lib}
       kind={kind}
       setKind={setKind}
       revisiting={revisiting}
@@ -189,5 +189,59 @@ describe('SearchView', () => {
     expect(provider.search).toHaveBeenLastCalledWith('radiohead', 'song');
     expect(screen.getByRole('status').textContent).toBe('1 result');
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('names a partial album score with the average and how many songs are rated', async () => {
+    const trackIds = [1, 2, 3, 4, 5].map((n) => `itunes:song:${n}`);
+    let lib = addItem(emptyLibrary(), { ...album, trackCount: 5, trackIds });
+    for (let i = 0; i < 3; i++) {
+      lib = addItem(lib, {
+        id: trackIds[i],
+        provider: 'itunes',
+        kind: 'song',
+        title: `Track ${i + 1}`,
+        artist: 'Radiohead',
+        album: album.title,
+        albumId: album.id,
+        artworkUrl: '',
+        previewUrl: '',
+        externalUrl: '',
+        releaseDate: album.releaseDate,
+      });
+    }
+    lib = setBucketOrder(lib, 'song', 'liked', trackIds.slice(0, 3));
+    provider.search.mockResolvedValue([album]);
+    render(<Harness initialKind="album" lib={lib} />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'radiohead' } });
+    // Three liked songs score 10, 8.4, and 6.7. The album average is 8.4, with 2 tracks still unrated.
+    expect(await screen.findByText('OK Computer', {}, { timeout: 2000 })).toBeTruthy();
+    const name = screen.getByText('Average 8.4, 3 of 5 songs rated');
+    expect(name.className).toContain('visually-hidden');
+    const scoreEl = name.parentElement.querySelector('.score');
+    expect(scoreEl.textContent).toBe('8.4');
+    expect(scoreEl.getAttribute('aria-hidden')).toBe('true');
+    expect(scoreEl.className).toContain('score--sm');
+    expect(scoreEl.className).toContain('score--liked');
+    expect(scoreEl.className).toContain('score--partial');
+    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+  });
+
+  it('hides + Queue for an unrated song already in the library', async () => {
+    provider.search.mockResolvedValue([song]);
+    const fresh = render(<Harness />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'radiohead' } });
+    expect(await screen.findByText('Airbag', {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Rate' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '+ Queue' })).toBeTruthy();
+    fresh.unmount();
+
+    render(<Harness lib={addItem(emptyLibrary(), song)} />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'radiohead' } });
+    expect(await screen.findByText('Airbag', {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Rate' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ Queue' })).toBeNull();
+    expect(screen.queryByText('Queued')).toBeNull();
   });
 });
