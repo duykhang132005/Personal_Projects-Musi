@@ -114,6 +114,36 @@ describe('RankedView scores', () => {
     expect(progress.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('names an unrated song rate button with the title and keeps the visible label', () => {
+    const lib = emptyLibrary();
+    lib.items[song.id] = song;
+    render(<RankedView {...viewProps(lib)} />);
+    const rate = screen.getByRole('button', { name: 'Rate Airbag' });
+    expect(rate.textContent).toBe('Rate');
+    expect(screen.getByRole('button', { name: 'Remove Airbag' }).textContent).toBe('✕');
+  });
+
+  it('names an unrated album rate button with the title and keeps the visible label', () => {
+    const lib = emptyLibrary();
+    lib.items[albumId] = {
+      id: albumId,
+      provider: 'itunes',
+      kind: 'album',
+      title: 'OK Computer',
+      artist: 'Radiohead',
+      album: 'OK Computer',
+      albumId,
+      artworkUrl: '',
+      previewUrl: '',
+      externalUrl: '',
+      releaseDate: '1997-05-21',
+    };
+    render(<RankedView {...viewProps(lib, { kind: 'album' })} />);
+    const rate = screen.getByRole('button', { name: 'Rate songs on OK Computer' });
+    expect(rate.textContent).toBe('Rate songs');
+    expect(screen.getByRole('button', { name: 'Remove OK Computer' }).textContent).toBe('✕');
+  });
+
   it('keeps the ranked and unranked lists while the leaving set changes', () => {
     const ranked = vi.spyOn(library, 'rankedList');
     const unranked = vi.spyOn(library, 'unrankedItems');

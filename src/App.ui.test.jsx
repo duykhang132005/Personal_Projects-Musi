@@ -67,12 +67,12 @@ async function goSearchAndFind(item) {
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   provider.search.mockResolvedValue([item]);
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: item.title } });
-  await screen.findByRole('button', { name: 'Rate' }, { timeout: 2000 });
+  await screen.findByRole('button', { name: `Rate ${item.title}` }, { timeout: 2000 });
 }
 
 async function rateFromSearch(item) {
   await goSearchAndFind(item);
-  fireEvent.click(screen.getByRole('button', { name: 'Rate' }));
+  fireEvent.click(screen.getByRole('button', { name: `Rate ${item.title}` }));
   await screen.findByRole('dialog');
 }
 
@@ -159,10 +159,11 @@ describe('App and RateFlow wiring', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     provider.search.mockResolvedValue([airbag]);
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Airbag' } });
-    const queueBtn = await screen.findByRole('button', { name: '+ Queue' }, { timeout: 2000 });
+    const queueBtn = await screen.findByRole('button', { name: 'Queue Airbag' }, { timeout: 2000 });
+    expect(queueBtn.textContent).toBe('+ Queue');
     fireEvent.click(queueBtn);
     fireEvent.click(screen.getByRole('button', { name: /^Queue/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rate Airbag' }));
     fireEvent.click(await screen.findByRole('button', { name: 'I liked it' }));
     await waitFor(() => expect(screen.getByText('10.0')).toBeTruthy());
     expect(screen.getByText('Airbag')).toBeTruthy();
@@ -265,7 +266,7 @@ describe('dialog focus and Escape', () => {
   it('moves focus into the rating dialog and returns it to the opener on close', async () => {
     render(<App />);
     await goSearchAndFind(airbag);
-    const rateBtn = screen.getByRole('button', { name: 'Rate' });
+    const rateBtn = screen.getByRole('button', { name: 'Rate Airbag' });
     rateBtn.focus();
     fireEvent.click(rateBtn);
     const dialog = await screen.findByRole('dialog');
@@ -312,7 +313,7 @@ describe('dialog focus and Escape', () => {
   it('traps Tab inside the rating dialog and wraps at both ends', async () => {
     render(<App />);
     await goSearchAndFind(airbag);
-    fireEvent.click(screen.getByRole('button', { name: 'Rate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rate Airbag' }));
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     const closeBtn = within(dialog).getByRole('button', { name: 'Close rating' });
@@ -349,7 +350,7 @@ describe('queue remove confirm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     provider.search.mockResolvedValue([airbag]);
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Airbag' } });
-    fireEvent.click(await screen.findByRole('button', { name: '+ Queue' }, { timeout: 2000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Queue Airbag' }, { timeout: 2000 }));
     fireEvent.click(screen.getByRole('button', { name: /^Queue/ }));
     await screen.findByRole('button', { name: 'Remove Airbag from queue' });
   }

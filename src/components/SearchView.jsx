@@ -107,21 +107,21 @@ export default function SearchView({ lib, kind, kindDir = 'fwd', setKind, onRate
                   <>
                     <span className={`score score--sm score--${bucketForScore(stats.average)} ${stats.complete ? '' : 'score--partial'}`} aria-hidden="true">{stats.average.toFixed(1)}</span>
                     <span className="visually-hidden">{`Average ${stats.average.toFixed(1)}, ${stats.rated} of ${stats.total} songs rated`}</span>
-                    <button className="btn" onClick={() => onOpen(item)}>Open</button>
+                    <button className="btn" onClick={() => onOpen(item)} aria-label={`Open ${item.title}`}>Open</button>
                   </>
                 ) : isAlbum ? (
                   <>
-                    <button className="btn btn--primary" onClick={() => onOpen(item)}>Rate songs</button>
-                    {!queued && !known && <button className="btn" onClick={() => onQueue(item)} title="Want to listen">+ Queue</button>}
+                    <button className="btn btn--primary" onClick={() => onOpen(item)} aria-label={`Rate songs on ${item.title}`}>Rate songs</button>
+                    {!queued && !known && <button className="btn" onClick={() => onQueue(item)} title="Want to listen" aria-label={`Queue ${item.title}`}>+ Queue</button>}
                     {queued && <span className="chip">Queued</span>}
                   </>
                 ) : bucket ? (
                   <span className={`chip chip--${bucket}`}>{BUCKET_META[bucket].short}</span>
                 ) : (
                   <>
-                    <button className="btn btn--primary" onClick={() => onRate(item)}>Rate</button>
-                    {!known && <button className="btn" onClick={() => onAdd(item)} title="Add to library, rate later">Add</button>}
-                    {!queued && !known && <button className="btn" onClick={() => onQueue(item)} title="Want to listen">+ Queue</button>}
+                    <button className="btn btn--primary" onClick={() => onRate(item)} aria-label={`Rate ${item.title}`}>Rate</button>
+                    {!known && <button className="btn" onClick={() => onAdd(item)} title="Add to library, rate later" aria-label={`Add ${item.title} to library`}>Add</button>}
+                    {!queued && !known && <button className="btn" onClick={() => onQueue(item)} title="Want to listen" aria-label={`Queue ${item.title}`}>+ Queue</button>}
                     {queued && <span className="chip">Queued</span>}
                   </>
                 )}
