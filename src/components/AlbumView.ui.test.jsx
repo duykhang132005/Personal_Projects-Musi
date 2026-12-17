@@ -74,7 +74,7 @@ describe('AlbumView score button', () => {
     expect(scoreBtn.textContent).toBe('10.0');
     expect(scoreBtn.getAttribute('title')).toBe('Re-rank');
     expect(scoreBtn.className).toContain('score');
-    expect(screen.getByRole('button', { name: 'Rate' }).textContent).toBe('Rate');
+    expect(screen.getByRole('button', { name: 'Rate Karma Police' }).textContent).toBe('Rate');
   });
 
   it('retries a failed tracklist load without closing the album', async () => {
