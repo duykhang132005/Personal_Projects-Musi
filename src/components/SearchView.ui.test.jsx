@@ -112,18 +112,20 @@ describe('SearchView', () => {
     render(<Harness initialKind="album" />);
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'radiohead' } });
     expect(await screen.findByText('OK Computer', {}, { timeout: 2000 })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Rate songs' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Rate songs on OK Computer' }).textContent).toBe('Rate songs');
+    expect(screen.getByRole('button', { name: 'Queue OK Computer' }).textContent).toBe('+ Queue');
 
     fireEvent.click(screen.getByRole('button', { name: 'Songs' }));
     expect(screen.queryByText('OK Computer')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Rate songs' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Rate' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rate songs on OK Computer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Queue OK Computer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rate Airbag' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add Airbag to library' })).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Searching...');
 
     expect(await screen.findByText('Airbag', {}, { timeout: 2000 })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Rate' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Rate songs' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Rate Airbag' }).textContent).toBe('Rate');
+    expect(screen.queryByRole('button', { name: 'Rate songs on OK Computer' })).toBeNull();
   });
 
   it('drops a search error from the other kind when the toggle changes', async () => {
@@ -223,7 +225,7 @@ describe('SearchView', () => {
     expect(scoreEl.className).toContain('score--sm');
     expect(scoreEl.className).toContain('score--liked');
     expect(scoreEl.className).toContain('score--partial');
-    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open OK Computer' }).textContent).toBe('Open');
   });
 
   it('hides + Queue for an unrated song already in the library', async () => {
@@ -231,17 +233,17 @@ describe('SearchView', () => {
     const fresh = render(<Harness />);
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'radiohead' } });
     expect(await screen.findByText('Airbag', {}, { timeout: 2000 })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Rate' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '+ Queue' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Rate Airbag' }).textContent).toBe('Rate');
+    expect(screen.getByRole('button', { name: 'Add Airbag to library' }).textContent).toBe('Add');
+    expect(screen.getByRole('button', { name: 'Queue Airbag' }).textContent).toBe('+ Queue');
     fresh.unmount();
 
     render(<Harness lib={addItem(emptyLibrary(), song)} />);
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'radiohead' } });
     expect(await screen.findByText('Airbag', {}, { timeout: 2000 })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Rate' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
-    expect(screen.queryByRole('button', { name: '+ Queue' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Rate Airbag' }).textContent).toBe('Rate');
+    expect(screen.queryByRole('button', { name: 'Add Airbag to library' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Queue Airbag' })).toBeNull();
     expect(screen.queryByText('Queued')).toBeNull();
   });
 });
