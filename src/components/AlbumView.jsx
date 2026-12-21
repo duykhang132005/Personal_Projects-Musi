@@ -104,7 +104,7 @@ export default function AlbumView({ album, lib, onClose, onRate, onTracks, previ
                       {score.toFixed(1)}
                     </button>
                   ) : (
-                    <button className="btn btn--primary" onClick={() => onRate(t, a, trackIds)}>Rate</button>
+                    <button className="btn btn--primary" onClick={() => onRate(t, a, trackIds)} aria-label={`Rate ${t.title}`}>Rate</button>
                   )}
                 </div>
               </li>

@@ -287,8 +287,8 @@ describe('dialog focus and Escape', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open album OK Computer' }));
     await screen.findByRole('dialog', { name: 'OK Computer' });
     expect(screen.getByRole('button', { name: 'Close OK Computer' })).toBeTruthy();
-    await screen.findByRole('button', { name: 'Rate' }, { timeout: 2000 });
-    fireEvent.click(screen.getByRole('button', { name: 'Rate' }));
+    await screen.findByRole('button', { name: 'Rate Karma Police' }, { timeout: 2000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Rate Karma Police' }));
     await screen.findByRole('heading', { name: 'How was it?' });
     expect(screen.getAllByRole('dialog')).toHaveLength(2);
 

@@ -6,12 +6,14 @@
   --muted: #a39fba;
   --accent: #8b5cf6;
   --accent-strong: #8351f5;
+  --accent-text: #9063f6;
   --on-accent: #fff;
   --grad-from: #a78bfa;
   --grad-to: #f472b6;
   --liked: #22c55e;
   --fine: #eab308;
   --disliked: #ef4444;
+  --disliked-text: #f26666;
   --bg-translucent: rgba(20, 18, 31, 0.92);
   --scrim: rgba(0, 0, 0, 0.6);
   --scrim-play: rgba(0, 0, 0, 0.35);
@@ -26,7 +28,7 @@
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { font: 16px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
 button, input { font: inherit; color: inherit; }
-a { color: var(--accent); }
+a { color: var(--accent-text); }
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -108,7 +110,7 @@ input:focus-visible,
 .chip { font-size: 0.75rem; padding: 3px 8px; border-radius: 999px; background: var(--card-2); color: var(--muted); }
 .chip--liked { color: var(--liked); }
 .chip--fine { color: var(--fine); }
-.chip--disliked { color: var(--disliked); }
+.chip--disliked { color: var(--disliked-text); }
 
 .ranked__row { display: flex; align-items: center; gap: 8px; }
 .ranked__row .item { flex: 1; min-width: 0; }
@@ -126,7 +128,7 @@ input:focus-visible,
 .menu__pop { position: fixed; z-index: 15; display: grid; min-width: 170px; background: var(--card-2); border-radius: 10px; padding: 4px; box-shadow: 0 8px 24px var(--scrim-shadow); }
 .menu__pop button, .menu__pop a { text-align: left; border: 0; background: none; padding: 10px 12px; border-radius: 8px; cursor: pointer; color: var(--text); text-decoration: none; font-size: 0.9rem; }
 .menu__pop button:hover, .menu__pop a:hover { background: var(--card); }
-.menu__pop .danger { color: var(--disliked); }
+.menu__pop .danger { color: var(--disliked-text); }
 
 .modal { position: fixed; inset: 0; z-index: 20; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; }
 .sheet { position: relative; width: 100%; max-width: 640px; max-height: 100vh; max-height: calc(100dvh - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 20px 20px 0 0; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); animation: up 0.18s ease-out; }
