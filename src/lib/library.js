@@ -136,9 +136,18 @@ export function addToQueue(lib, item) {
   return { ...withItem, queue: [...withItem.queue, item.id] };
 }
 
+function queuedItemShouldStay(lib, id) {
+  const item = lib.items[id];
+  if (!item) return false;
+  // Songs stay when they are already ranked. Albums stay when a rated song
+  // already gives them a derived score; album buckets are unused since v2.
+  if (item.kind === 'album') return albumStats(lib, id).rated > 0;
+  return !!bucketOf(lib, id);
+}
+
 export function removeFromQueue(lib, id, { dropItem = true } = {}) {
   const next = { ...lib, queue: lib.queue.filter((x) => x !== id) };
-  return dropItem && !bucketOf(next, id) ? removeItem(next, id) : next;
+  return dropItem && !queuedItemShouldStay(next, id) ? removeItem(next, id) : next;
 }
 
 /** Score lookup for every ranked song: id -> score. */
@@ -346,6 +355,15 @@ function storedTextIsReadable(raw) {
     return true;
   } catch {
     return false;
+  }
+}
+
+export function corruptLibraryBackup(storage = globalThis.localStorage) {
+  try {
+    const raw = storage?.getItem?.(CORRUPT_BACKUP_KEY) ?? null;
+    return typeof raw === 'string' && raw.length > 0 ? raw : null;
+  } catch {
+    return null;
   }
 }
 

@@ -143,3 +143,59 @@ describe('RateFlow change bucket', () => {
     expect(screen.getByRole('button', { name: 'Change bucket' })).toBeTruthy();
   });
 });
+
+describe('RateFlow comparison previews', () => {
+  afterEach(() => cleanup());
+
+  it('lets either comparison song be previewed without nesting the control in a pick', () => {
+    const previewable = {
+      ...newbie,
+      previewUrl: 'https://example.com/let-down.m4a',
+    };
+    const opponent = {
+      ...karma,
+      previewUrl: 'https://example.com/karma-police.m4a',
+    };
+    const lib = likedLib();
+    lib.items[previewable.id] = previewable;
+    lib.items[opponent.id] = opponent;
+    const toggle = vi.fn();
+    const onDone = vi.fn();
+    render(
+      <RateFlow
+        item={previewable}
+        lib={lib}
+        onDone={onDone}
+        onCancel={() => {}}
+        preview={{ playing: '', toggle }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'I liked it' }));
+    const dialog = screen.getByRole('dialog');
+    const picks = [...dialog.querySelectorAll('.versus__pick')];
+    expect(picks).toHaveLength(2);
+    expect(picks[0].querySelector('button')).toBeNull();
+    expect(picks[1].querySelector('button')).toBeNull();
+
+    const newPreview = screen.getByRole('button', { name: 'Play 30s preview of Let Down' });
+    const oldPreview = screen.getByRole('button', { name: 'Play 30s preview of Karma Police' });
+    expect(newPreview.closest('.versus__pick')).toBeNull();
+    expect(oldPreview.closest('.versus__pick')).toBeNull();
+
+    fireEvent.click(newPreview);
+    fireEvent.click(oldPreview);
+    expect(toggle).toHaveBeenCalledTimes(2);
+    expect(toggle).toHaveBeenNthCalledWith(1, previewable.previewUrl);
+    expect(toggle).toHaveBeenNthCalledWith(2, opponent.previewUrl);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Which is better?' })).toBeTruthy();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it('hides comparison preview buttons when a song has no preview URL', () => {
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: 'I liked it' }));
+    expect(screen.queryByRole('button', { name: /preview of/i })).toBeNull();
+  });
+});

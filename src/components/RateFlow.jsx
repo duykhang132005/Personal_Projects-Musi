@@ -30,6 +30,21 @@ export default function RateFlow({ item, lib, onDone, onCancel, preview }) {
   }
 
   const opponent = state ? lib.items[currentOpponent(state)] : null;
+
+  function previewButton(song) {
+    if (!preview || !song?.previewUrl) return null;
+    const playing = preview.playing === song.previewUrl;
+    return (
+      <button
+        type="button"
+        className="btn versus__preview"
+        aria-label={playing ? `Pause preview of ${song.title}` : `Play 30s preview of ${song.title}`}
+        onClick={() => preview.toggle(song.previewUrl)}
+      >
+        {playing ? 'Pause' : 'Preview'}
+      </button>
+    );
+  }
   const sheetRef = useRef(null);
   const sawComparison = useRef(false);
   useEscape(onCancel);
@@ -91,13 +106,19 @@ export default function RateFlow({ item, lib, onDone, onCancel, preview }) {
               Question {state.steps + 1} of at most {state.steps + maxComparisons(state.hi - state.lo)}
             </p>
             <div className="versus">
-              <button className="versus__pick" onClick={() => choose('new')}>
-                <ItemCard item={item} compact />
-              </button>
+              <div className="versus__choice">
+                <button className="versus__pick" onClick={() => choose('new')}>
+                  <ItemCard item={item} compact />
+                </button>
+                {previewButton(item)}
+              </div>
               <div className="versus__or">or</div>
-              <button className="versus__pick" onClick={() => choose('existing')}>
-                <ItemCard item={opponent} compact />
-              </button>
+              <div className="versus__choice">
+                <button className="versus__pick" onClick={() => choose('existing')}>
+                  <ItemCard item={opponent} compact />
+                </button>
+                {previewButton(opponent)}
+              </div>
             </div>
             <div className="sheet__foot">
               <button className="btn" onClick={() => choose('tie')}>Too close to call</button>

@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useLibrary } from './lib/useLibrary.js';
 import { useAlbumPrefetch } from './lib/albumPrefetch.js';
 import { usePreview } from './lib/usePreview.js';
-import { addItem, addToQueue, removeItem, removeFromQueue, setBucketOrder, ensureAlbum, albumFromSong, setAlbumTracks } from './lib/library.js';
+import { addItem, addToQueue, removeItem, removeFromQueue, setBucketOrder, ensureAlbum, albumFromSong, setAlbumTracks, corruptLibraryBackup } from './lib/library.js';
 import SearchView from './components/SearchView.jsx';
 import RankedView from './components/RankedView.jsx';
 import QueueView from './components/QueueView.jsx';
@@ -97,6 +97,19 @@ export default function App() {
   };
 
   const goSearch = () => changeTab('search');
+  const backedUpCopy = loadNotice ? corruptLibraryBackup() : null;
+  const downloadBackup = () => {
+    const raw = corruptLibraryBackup();
+    if (!raw) return;
+    const blob = new Blob([raw], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'musi-library-backup.txt';
+    a.click();
+    // Revoke on a later turn so Firefox and Safari can start the download.
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  };
 
   return (
     <div className="app">
@@ -110,6 +123,9 @@ export default function App() {
         {loadNotice && (
           <div>
             <p role="status" aria-live="polite" className="error">{loadNotice}</p>
+            {backedUpCopy && (
+              <button type="button" className="btn" onClick={downloadBackup}>Download backed-up copy</button>
+            )}
             <button type="button" className="btn btn--ghost" onClick={dismissLoadNotice}>Dismiss</button>
           </div>
         )}
