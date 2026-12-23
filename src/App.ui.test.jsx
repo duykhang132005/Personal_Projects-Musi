@@ -122,8 +122,60 @@ describe('App and RateFlow wiring', () => {
     expect(localStorage.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(LIBRARY_BACKUP_NOTICE)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Download backed-up copy' })).toBeNull();
     expect(localStorage.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).version).toBe(2);
+  });
+
+  it('downloads the raw corrupt-library backup while the backup notice is showing', () => {
+    const raw = '{"items":';
+    localStorage.setItem(STORAGE_KEY, raw);
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:musi-backup');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const anchors = [];
+    const orig = document.createElement.bind(document);
+    const createEl = vi.spyOn(document, 'createElement').mockImplementation((tag) => {
+      const el = orig(tag);
+      if (tag === 'a') anchors.push(el);
+      return el;
+    });
+    vi.useFakeTimers();
+    try {
+      render(<App />);
+      expect(screen.getByText(LIBRARY_BACKUP_NOTICE)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Download backed-up copy' }));
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(create.mock.calls[0][0]).toBeInstanceOf(Blob);
+      expect(anchors).toHaveLength(1);
+      expect(anchors[0].download).toBe('musi-library-backup.txt');
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(revoke).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(revoke).toHaveBeenCalledWith('blob:musi-backup');
+      expect(localStorage.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
+    } finally {
+      vi.useRealTimers();
+      create.mockRestore();
+      revoke.mockRestore();
+      click.mockRestore();
+      createEl.mockRestore();
+    }
+  });
+
+  it('hides the backup download when the unreadable library could not be backed up', () => {
+    const raw = '{"items":';
+    localStorage.setItem(STORAGE_KEY, raw);
+    const orig = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+      if (key === CORRUPT_BACKUP_KEY) throw new Error('quota');
+      return orig.call(this, key, value);
+    });
+    render(<App />);
+    expect(screen.getByText('Your saved library could not be read.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Download backed-up copy' })).toBeNull();
+    expect(localStorage.getItem(CORRUPT_BACKUP_KEY)).toBeNull();
+    vi.restoreAllMocks();
   });
 
   it('rates a song from search, then a second song through a comparison, onto the ranked list', async () => {

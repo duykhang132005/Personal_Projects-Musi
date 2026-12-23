@@ -3,7 +3,7 @@ import {
   emptyLibrary, addItem, setBucketOrder, rankedList, bucketOf, removeItem,
   addToQueue, removeFromQueue, unrankedItems, exportLibrary, importLibrary, loadLibrary, saveLibrary,
   STORAGE_KEY, CORRUPT_BACKUP_KEY, LIBRARY_BACKUP_NOTICE, LIBRARY_UNREADABLE_NOTICE,
-  libraryLoadNotice, dismissLibraryLoadNotice,
+  libraryLoadNotice, dismissLibraryLoadNotice, corruptLibraryBackup,
 } from './library.js';
 
 const song = (n) => ({ id: `itunes:song:${n}`, provider: 'itunes', kind: 'song', title: `S${n}`, artist: 'A', album: '', artworkUrl: '', previewUrl: '', externalUrl: '', releaseDate: '' });
@@ -78,6 +78,34 @@ describe('library model', () => {
     expect(lib.items['itunes:song:1']).toBeUndefined();
   });
 
+  it('keeps a queued album that already has a rated song when it leaves the queue', () => {
+    const album = {
+      id: 'itunes:album:1', provider: 'itunes', kind: 'album', title: 'LP', artist: 'A', album: 'LP',
+      albumId: 'itunes:album:1', artworkUrl: '', previewUrl: '', externalUrl: '', releaseDate: '',
+    };
+    const track = { ...song(1), album: 'LP', albumId: album.id };
+    let lib = addToQueue(emptyLibrary(), album);
+    lib = addItem(lib, track);
+    lib = setBucketOrder(lib, 'song', 'liked', [track.id]);
+    // Rating a song still leaves its album on the queue.
+    expect(lib.queue).toEqual([album.id]);
+    lib = removeFromQueue(lib, album.id);
+    expect(lib.queue).toEqual([]);
+    expect(lib.items[album.id]).toBeTruthy();
+    expect(rankedList(lib, 'album').map((row) => row.item.id)).toEqual([album.id]);
+  });
+
+  it('still drops an unrated queued album from the library', () => {
+    const album = {
+      id: 'itunes:album:2', provider: 'itunes', kind: 'album', title: 'EP', artist: 'A', album: 'EP',
+      albumId: 'itunes:album:2', artworkUrl: '', previewUrl: '', externalUrl: '', releaseDate: '',
+    };
+    let lib = addToQueue(emptyLibrary(), album);
+    lib = removeFromQueue(lib, album.id);
+    expect(lib.queue).toEqual([]);
+    expect(lib.items[album.id]).toBeUndefined();
+  });
+
   it('round-trips export/import and drops invalid refs', () => {
     let lib = addItem(emptyLibrary(), song(1));
     lib = setBucketOrder(lib, 'song', 'liked', ['itunes:song:1']);
@@ -125,6 +153,7 @@ describe('library model', () => {
     s.setItem(STORAGE_KEY, raw);
     expect(loadLibrary(s)).toEqual(emptyLibrary());
     expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
+    expect(corruptLibraryBackup(s)).toBe(raw);
     expect(libraryLoadNotice()).toBe(LIBRARY_BACKUP_NOTICE);
     expect(saveLibrary(emptyLibrary(), s)).toBe(true);
     expect(JSON.parse(s.getItem(STORAGE_KEY))).toEqual(emptyLibrary());
@@ -186,6 +215,7 @@ describe('library model', () => {
     saveLibrary(lib, s);
     expect(loadLibrary(s).items['itunes:song:5'].title).toBe('S5');
     expect(s.getItem(CORRUPT_BACKUP_KEY)).toBeNull();
+    expect(corruptLibraryBackup(s)).toBeNull();
     expect(libraryLoadNotice()).toBeNull();
   });
 });
