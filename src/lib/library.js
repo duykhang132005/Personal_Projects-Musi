@@ -2,8 +2,10 @@ import { BUCKETS, scoreFor, bucketForScore } from './ranking.js';
 
 export const STORAGE_KEY = 'musi:library:v1';
 // Raw stored text kept when a library cannot be parsed or validated.
-// A later empty save must not replace an existing copy.
+// The first copy stays in CORRUPT_BACKUP_KEY; a later distinct unreadable
+// library is stored in CORRUPT_BACKUP_LATEST_KEY.
 export const CORRUPT_BACKUP_KEY = 'musi:library:v1:corrupt';
+export const CORRUPT_BACKUP_LATEST_KEY = 'musi:library:v1:corrupt:latest';
 export const LIBRARY_BACKUP_NOTICE = 'Your saved library could not be read and was backed up, so you can export or recover it.';
 export const LIBRARY_UNREADABLE_NOTICE = 'Your saved library could not be read.';
 // Tab-session flag only. The library backup itself stays in localStorage.
@@ -59,15 +61,24 @@ function rememberUnreadableLibrary(backedUp) {
   }
 }
 
-// Keep the first raw copy. Never replace it with a later empty or unreadable save.
+function nonEmptyStoredText(value) {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+// Keep the first raw copy. A later distinct unreadable save goes to the latest key.
 function backupUnreadableLibrary(storage, raw) {
   if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') return false;
   if (typeof raw !== 'string' || raw.length === 0) return false;
   try {
-    const existing = storage.getItem(CORRUPT_BACKUP_KEY);
-    if (typeof existing === 'string' && existing.length > 0) return true;
-    storage.setItem(CORRUPT_BACKUP_KEY, raw);
-    return storage.getItem(CORRUPT_BACKUP_KEY) === raw;
+    const existing = nonEmptyStoredText(storage.getItem(CORRUPT_BACKUP_KEY));
+    if (!existing) {
+      storage.setItem(CORRUPT_BACKUP_KEY, raw);
+      return storage.getItem(CORRUPT_BACKUP_KEY) === raw;
+    }
+    if (existing === raw) return true;
+    if (nonEmptyStoredText(storage.getItem(CORRUPT_BACKUP_LATEST_KEY)) === raw) return true;
+    storage.setItem(CORRUPT_BACKUP_LATEST_KEY, raw);
+    return storage.getItem(CORRUPT_BACKUP_LATEST_KEY) === raw;
   } catch {
     return false;
   }
@@ -360,8 +371,9 @@ function storedTextIsReadable(raw) {
 
 export function corruptLibraryBackup(storage = globalThis.localStorage) {
   try {
-    const raw = storage?.getItem?.(CORRUPT_BACKUP_KEY) ?? null;
-    return typeof raw === 'string' && raw.length > 0 ? raw : null;
+    const latest = nonEmptyStoredText(storage?.getItem?.(CORRUPT_BACKUP_LATEST_KEY) ?? null);
+    if (latest) return latest;
+    return nonEmptyStoredText(storage?.getItem?.(CORRUPT_BACKUP_KEY) ?? null);
   } catch {
     return null;
   }
@@ -370,8 +382,8 @@ export function corruptLibraryBackup(storage = globalThis.localStorage) {
 export function saveLibrary(lib, storage = globalThis.localStorage) {
   try {
     const current = storage?.getItem?.(STORAGE_KEY);
-    // Do not replace an unreadable library until its raw text is in the backup key.
-    // An existing backup is kept as-is, so a later empty save cannot overwrite it.
+    // Do not replace an unreadable library until its raw text is in a backup key.
+    // The first backup stays in CORRUPT_BACKUP_KEY; a later distinct copy uses the latest key.
     if (typeof current === 'string' && current.length > 0 && !storedTextIsReadable(current)) {
       if (!backupUnreadableLibrary(storage, current)) return false;
     }
