@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import {
   emptyLibrary, addItem, setBucketOrder, rankedList, bucketOf, removeItem,
   addToQueue, removeFromQueue, unrankedItems, exportLibrary, importLibrary, loadLibrary, saveLibrary,
-  STORAGE_KEY, CORRUPT_BACKUP_KEY, LIBRARY_BACKUP_NOTICE, LIBRARY_UNREADABLE_NOTICE,
+  STORAGE_KEY, CORRUPT_BACKUP_KEY, CORRUPT_BACKUP_LATEST_KEY, LIBRARY_BACKUP_NOTICE, LIBRARY_UNREADABLE_NOTICE,
   libraryLoadNotice, dismissLibraryLoadNotice, corruptLibraryBackup,
 } from './library.js';
 
@@ -204,6 +204,73 @@ describe('library model', () => {
     expect(libraryLoadNotice()).toBe(LIBRARY_UNREADABLE_NOTICE);
     expect(saveLibrary(emptyLibrary(), s)).toBe(false);
     expect(s.main).toBe(raw);
+  });
+
+  it('keeps the first corrupt backup and stores a later distinct copy as latest', () => {
+    const s = memStorage();
+    const first = '{"first":';
+    const second = '{"second":';
+    s.setItem(STORAGE_KEY, first);
+    expect(loadLibrary(s)).toEqual(emptyLibrary());
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(first);
+    expect(s.getItem(CORRUPT_BACKUP_LATEST_KEY)).toBeNull();
+    expect(saveLibrary(emptyLibrary(), s)).toBe(true);
+
+    s.setItem(STORAGE_KEY, second);
+    expect(loadLibrary(s)).toEqual(emptyLibrary());
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(first);
+    expect(s.getItem(CORRUPT_BACKUP_LATEST_KEY)).toBe(second);
+    expect(corruptLibraryBackup(s)).toBe(second);
+    expect(libraryLoadNotice()).toBe(LIBRARY_BACKUP_NOTICE);
+    expect(saveLibrary(emptyLibrary(), s)).toBe(true);
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(first);
+    expect(s.getItem(CORRUPT_BACKUP_LATEST_KEY)).toBe(second);
+    expect(corruptLibraryBackup(s)).toBe(second);
+    expect(JSON.parse(s.getItem(STORAGE_KEY))).toEqual(emptyLibrary());
+  });
+
+  it('reuses an existing first backup when the same unreadable text is loaded again', () => {
+    const s = memStorage();
+    const raw = '{"same":';
+    s.setItem(CORRUPT_BACKUP_KEY, raw);
+    s.setItem(STORAGE_KEY, raw);
+    expect(loadLibrary(s)).toEqual(emptyLibrary());
+    expect(libraryLoadNotice()).toBe(LIBRARY_BACKUP_NOTICE);
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
+    expect(s.getItem(CORRUPT_BACKUP_LATEST_KEY)).toBeNull();
+    expect(corruptLibraryBackup(s)).toBe(raw);
+    expect(saveLibrary(emptyLibrary(), s)).toBe(true);
+    expect(s.getItem(CORRUPT_BACKUP_KEY)).toBe(raw);
+    expect(s.getItem(CORRUPT_BACKUP_LATEST_KEY)).toBeNull();
+    expect(JSON.parse(s.getItem(STORAGE_KEY))).toEqual(emptyLibrary());
+  });
+
+  it('does not overwrite the stored library when the latest backup cannot be written', () => {
+    const first = '{"first":';
+    const second = '{"second":';
+    const s = {
+      main: second,
+      first,
+      latest: null,
+      getItem(key) {
+        if (key === STORAGE_KEY) return this.main;
+        if (key === CORRUPT_BACKUP_KEY) return this.first;
+        if (key === CORRUPT_BACKUP_LATEST_KEY) return this.latest;
+        return null;
+      },
+      setItem(key, value) {
+        if (key === CORRUPT_BACKUP_LATEST_KEY) throw new Error('quota');
+        if (key === CORRUPT_BACKUP_KEY) this.first = String(value);
+        if (key === STORAGE_KEY) this.main = String(value);
+      },
+    };
+    expect(loadLibrary(s)).toEqual(emptyLibrary());
+    expect(libraryLoadNotice()).toBe(LIBRARY_UNREADABLE_NOTICE);
+    expect(saveLibrary(emptyLibrary(), s)).toBe(false);
+    expect(s.main).toBe(second);
+    expect(s.first).toBe(first);
+    expect(s.latest).toBeNull();
+    expect(corruptLibraryBackup(s)).toBe(first);
   });
 
   it('does not write a backup for an empty or valid library', () => {
